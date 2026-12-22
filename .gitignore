@@ -1,2 +1,5 @@
 .venv/*
 .venv
+
+terraform/.terraform
+terraform/.terraform.lock.hcl
