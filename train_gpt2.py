@@ -271,8 +271,9 @@ class DataLoaderLite:
 
 device = 'cpu'
 if torch.cuda.is_available():
-    device='cuda'
-device = 'cuda'
+    device = 'cuda'
+elif torch.backends.mps.is_available():
+    device = 'mps'
 print(f'using device: {device}')
 
 from torch.distributed import init_process_group, destroy_process_group
@@ -422,7 +423,8 @@ for step in range(max_steps):
     for param_group in optimizer.param_groups:
         param_group['lr'] = lr
     optimizer.step()
-    torch.cuda.synchronize()
+    if device == 'cuda':
+        torch.cuda.synchronize()
     t1 = time.time()
     dt = (t1-t0) * 1000
     tokens_processed = train_loader.B * train_loader.T * grad_accum_steps * ddp_world_size
