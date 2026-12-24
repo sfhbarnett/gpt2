@@ -1,15 +1,20 @@
 import os
+import argparse
 import multiprocessing as mp
 import numpy as np
 import tiktoken
 from datasets import load_dataset
 from tqdm import tqdm
 
+parser = argparse.ArgumentParser()
+parser.add_argument("--output-dir", default=None)
+args, _ = parser.parse_known_args()
+
 local_dir = "edu_fineweb10B"
 remote_name = "sample-10BT"
 shard_size = int(1e8)
 
-DATA_CACHE_DIR = os.path.join(os.path.dirname(__file__), local_dir)
+DATA_CACHE_DIR = args.output_dir or os.path.join(os.path.dirname(__file__), local_dir)
 os.makedirs(DATA_CACHE_DIR, exist_ok=True)
 
 fw = load_dataset(
