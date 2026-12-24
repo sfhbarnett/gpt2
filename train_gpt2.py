@@ -206,6 +206,8 @@ import tiktoken
 from tiktoken.load import data_gym_to_mergeable_bpe_ranks
 import time
 
+enc = tiktoken.get_encoding("gpt2")
+
 def load_tokens(filename):
     npt = np.load(filename)
     ppt = torch.tensor(npt, dtype=torch.long)
@@ -378,7 +380,7 @@ for step in range(max_steps):
         max_length = 32
         tokens = enc.encode("Hello, I'm a language model,")
         tokens = torch.tensor(tokens, dtype=torch.long)
-        tokens = torch.unsqueeze(0).repeat(num_return_sequences,1)
+        tokens = tokens.unsqueeze(0).repeat(num_return_sequences,1)
         xgen = tokens.to(device)
         sample_rng = torch.Generator(device=device)
         sample_rng.manual_seed(42+ddp_rank)
