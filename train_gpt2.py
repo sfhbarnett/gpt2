@@ -8,7 +8,8 @@ import torch.distributed as dist
 from torch.nn.parallel import DistributedDataParallel as DDP
 import numpy as np
 
-os.environ["TIKTOKEN_CACHE_DIR"] = '/home/sagemaker-user/gpt2_tokenizer'
+if os.path.isdir('/home/sagemaker-user'):
+    os.environ["TIKTOKEN_CACHE_DIR"] = '/home/sagemaker-user/gpt2_tokenizer'
 
 class CausalSelfAttention(nn.Module):
     
@@ -206,6 +207,8 @@ import tiktoken
 from tiktoken.load import data_gym_to_mergeable_bpe_ranks
 import time
 
+islocal = os.environ['ISLOCAL']
+
 enc = tiktoken.get_encoding("gpt2")
 
 def load_tokens(filename):
@@ -295,9 +298,11 @@ else:
     ddp_local_rank = 0
     ddp_world_size = 1
     master_process = True
-    device='cpu'
+    device = 'cpu'
     if torch.cuda.is_available():
         device = 'cuda'
+    elif torch.backends.mps.is_available():
+        device = 'mps'
     print(f"using device: {device}")
 
 
@@ -306,6 +311,8 @@ if torch.cuda.is_available():
     torch.cuda.manual_seed(1337)
 
 total_batch_size = 524288
+if islocal:
+    total_batch_size = 16384
 B = 16
 T = 1024
 assert total_batch_size % (B * T) == 0
@@ -324,7 +331,8 @@ torch.set_float32_matmul_precision('high')
 
 model = GPT(GPTConfig(vocab_size=50304))
 model.to(device)
-model = torch.compile(model)
+if device == 'cuda':
+    model = torch.compile(model)
 if ddp:
     model = DDP(model, device_ids=[ddp_local_rank])
 
@@ -334,6 +342,8 @@ max_lr = 6e-4
 min_lr = max_lr*0.1
 warmup_steps = 715
 max_steps = 19073
+if islocal:
+    max_steps = 20
 
 def get_lr(it):
     # linear warmup
