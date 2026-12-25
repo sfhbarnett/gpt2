@@ -313,7 +313,8 @@ if torch.cuda.is_available():
 total_batch_size = 524288
 if islocal:
     total_batch_size = 16384
-B = 16
+B = 4
+autocast_dtype = torch.bfloat16 if device == 'cuda' else torch.float16
 T = 1024
 assert total_batch_size % (B * T) == 0
 grad_accum_steps = total_batch_size // (B *T * ddp_world_size)
@@ -343,7 +344,7 @@ min_lr = max_lr*0.1
 warmup_steps = 715
 max_steps = 19073
 if islocal:
-    max_steps = 20
+    max_steps = 101
 
 def get_lr(it):
     # linear warmup
@@ -373,7 +374,7 @@ for step in range(max_steps):
             for _ in range(val_loss_steps):
                 x, y = val_loader.next_batch()
                 x, y = x.to(device), y.to(device)
-                with torch.autocast(device_type=device, dtype=torch.bfloat16):
+                with torch.autocast(device_type=device, dtype=autocast_dtype):
                     logits, loss = model(x, y)
                 loss = loss / val_loss_steps
                 val_loss_accum += loss.detach()
@@ -420,7 +421,7 @@ for step in range(max_steps):
         x = x.to(device)
         y = y.to(device)
         
-        with torch.autocast(device_type = device, dtype=torch.bfloat16):
+        with torch.autocast(device_type = device, dtype=autocast_dtype):
             logits, loss = model(x, y)
         loss = loss / grad_accum_steps
         loss_accum += loss.detach()
