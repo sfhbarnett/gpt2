@@ -207,7 +207,7 @@ import tiktoken
 from tiktoken.load import data_gym_to_mergeable_bpe_ranks
 import time
 
-islocal = os.environ['ISLOCAL']
+islocal = 'SM_TRAINING_ENV' not in os.environ
 
 enc = tiktoken.get_encoding("gpt2")
 
@@ -228,7 +228,7 @@ class DataLoaderLite:
         #     text = f.read()
         assert split in {'train', 'val'}
 
-        data_root = 'edu_fineweb10B'
+        data_root = os.environ.get('SM_CHANNEL_TRAINING', 'edu_fineweb10B')
         shards = os.listdir(data_root)
         shards = [s for s in shards if split in s]
         shards = sorted(shards)
@@ -313,8 +313,8 @@ if torch.cuda.is_available():
 total_batch_size = 524288
 if islocal:
     total_batch_size = 16384
-B = 4
-autocast_dtype = torch.bfloat16 if device == 'cuda' else torch.float16
+B = 4 if islocal else 16
+autocast_dtype = torch.bfloat16 if 'cuda' in device else torch.float16
 T = 1024
 assert total_batch_size % (B * T) == 0
 grad_accum_steps = total_batch_size // (B *T * ddp_world_size)
@@ -395,7 +395,8 @@ for step in range(max_steps):
         xgen = tokens.to(device)
         sample_rng = torch.Generator(device=device)
         sample_rng.manual_seed(42+ddp_rank)
-        torch.cuda.manual_seed(42)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed(42)
         while xgen.size(1) < max_length:
             with torch.no_grad():
                 logits, loss = model(xgen)
@@ -444,6 +445,13 @@ for step in range(max_steps):
     tok_per_sec = tokens_processed / (t1-t0)
     if master_process:
         print(f"step: {step:4d} | loss: {loss_accum.item():.6f} | lr: {lr:.4e}| norm: {norm:.4f} | dt: {dt:.2f},s | tok/sec: {tok_per_sec:.2f}")
+        if step > 0 and step % 1000 == 0:
+            checkpoint_dir = os.environ.get('SM_MODEL_DIR', '.')
+            torch.save({
+                'model': raw_model.state_dict(),
+                'optimizer': optimizer.state_dict(),
+                'step': step,
+            }, os.path.join(checkpoint_dir, f'checkpoint_{step:05d}.pt'))
 
 if ddp:
     destroy_process_group()
