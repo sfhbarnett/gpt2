@@ -33,3 +33,36 @@ resource "aws_iam_role_policy" "sagemaker_s3" {
   role   = aws_iam_role.sagemaker_execution.id
   policy = data.aws_iam_policy_document.s3_fineweb_access.json
 }
+
+data "aws_iam_policy_document" "sagemaker_training" {
+  statement {
+    actions = [
+      "ec2:CreateNetworkInterface",
+      "ec2:CreateNetworkInterfacePermission",
+      "ec2:DeleteNetworkInterface",
+      "ec2:DeleteNetworkInterfacePermission",
+      "ec2:DescribeNetworkInterfaces",
+      "ec2:DescribeVpcs",
+      "ec2:DescribeDhcpOptions",
+      "ec2:DescribeSubnets",
+      "ec2:DescribeSecurityGroups",
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    actions = [
+      "ecr:GetAuthorizationToken",
+      "ecr:BatchCheckLayerAvailability",
+      "ecr:GetDownloadUrlForLayer",
+      "ecr:BatchGetImage",
+    ]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "sagemaker_training" {
+  name   = "sagemaker-training-permissions"
+  role   = aws_iam_role.sagemaker_execution.id
+  policy = data.aws_iam_policy_document.sagemaker_training.json
+}
