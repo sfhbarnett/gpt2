@@ -33,3 +33,6 @@ Then kick off the job with
 ```bash
 HF_TOKEN=REPLACE_WITH_TOKEN uv run python submit_processing_job.py
 ```
+
+## Smoke tests
+set `ISLOCAL = 1` as an environment variable before running the script
